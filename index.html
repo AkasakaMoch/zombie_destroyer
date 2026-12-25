@@ -344,6 +344,23 @@
   .ally-bar { height: 5px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
   .ally-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #2b6cb0, #63b3ed); transition: width 0.12s; }
   .ally-card.hunter .ally-fill { background: linear-gradient(90deg, #9c6b22, #e0b05c); }
+
+  /* 隊友即時台詞字幕（正中央下方） */
+  #ally-subtitle {
+    position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%);
+    max-width: min(640px, 88vw); padding: 8px 18px; border-radius: 5px;
+    background: rgba(8, 10, 12, 0.78);
+    border-left: 3px solid #63b3ed; border-right: 3px solid #63b3ed;
+    color: #f0f3f5; font-size: 14px; font-weight: 500; letter-spacing: 0.06em;
+    text-align: center; text-shadow: 0 1px 4px #000;
+    pointer-events: none; z-index: 18;
+    opacity: 0; transition: opacity 0.22s ease;
+  }
+  #ally-subtitle.hunter { border-color: #d8a24a; }
+  #ally-subtitle.warn   { border-color: #ff5e5e; color: #ffd4d4; }
+  #ally-subtitle .spk   { font-weight: 900; margin-right: 6px; }
+  #ally-subtitle.cop .spk    { color: #63b3ed; }
+  #ally-subtitle.hunter .spk { color: #f0c975; }
 </style>
 </head>
 <body>
@@ -437,6 +454,7 @@
       <div class="gear-pill on" id="flashlight-pill">F 戰術手電：開</div>
       <div class="gear-pill" id="grenade-pill">G 手榴彈：2</div>
       <div class="gear-pill" id="fireball-pill">Q 火球術：0/20</div>
+      <div class="gear-pill" id="minigun-pill">V 加特林：0/10</div>
     </div>
   </div>
 
@@ -452,6 +470,7 @@
       <div class="slot-box" id="slot-1">2 M870</div>
       <div class="slot-box" id="slot-2">3 G17</div>
       <div class="slot-box" id="slot-3">4 AWM</div>
+      <div class="slot-box" id="slot-4">5 殲滅者</div>
     </div>
   </div>
 </div>
@@ -460,6 +479,7 @@
   <div class="main" id="wave-banner-main">第 1 波</div>
   <div class="sub" id="wave-banner-sub">感染者正在逼近</div>
 </div>
+<div id="ally-subtitle"></div>
 <div id="kill-feed"></div>
 
 <!-- 開始畫面 -->
@@ -478,7 +498,7 @@
     <div class="ctrl-item"><span class="kbd">G</span> 投擲破片手榴彈</div>
     <div class="ctrl-item"><span class="kbd">Q</span> 雙手火球術 (20殺)</div>
     <div class="ctrl-item"><span class="kbd">F</span> 戰術手電筒</div>
-    <div class="ctrl-item"><span class="kbd">1~4</span> 或滾輪切換武器</div>
+    <div class="ctrl-item"><span class="kbd">1~5</span> 或滾輪切換武器</div>
     <div class="ctrl-item"><span class="kbd">Esc / P</span> 暫停</div>
   </div>
 </div>
@@ -792,6 +812,18 @@
       }
     }
 
+    function playMeleeSwing(heavy = false) {
+      init();
+      playNoise(heavy ? 0.28 : 0.16, heavy ? 320 : 520, 1.4, 'bandpass', heavy ? 0.42 : 0.28, 120);
+      playTone(heavy ? 180 : 260, heavy ? 60 : 110, heavy ? 0.24 : 0.12, heavy ? 0.25 : 0.15, 'triangle');
+    }
+
+    function playMeleeHit(heavy = false) {
+      init();
+      playTone(heavy ? 120 : 165, 38, heavy ? 0.28 : 0.16, heavy ? 0.65 : 0.42, 'sawtooth');
+      playNoise(heavy ? 0.22 : 0.12, heavy ? 680 : 950, 1.1, 'lowpass', heavy ? 0.55 : 0.35, 140);
+    }
+
     function tickHeartbeat(hpRatio) {
       if (!ctx || hpRatio > 0.38) return;
       const now = performance.now();
@@ -806,7 +838,7 @@
     return {
       init, playGunshot, playDryFire, playReload, playHitmarker,
       playFootstep, playPlayerHurt, playZombieGroan, playSupplyPickup,
-      playFlashlightToggle, playExplosion, playMedalSound, tickHeartbeat
+      playFlashlightToggle, playExplosion, playMedalSound, playMeleeSwing, playMeleeHit, tickHeartbeat
     };
   })();
 
@@ -816,13 +848,13 @@
   const WEAPON_DEFS = [
     {
       id: 'm4a1', name: 'M4A1 戰術卡賓槍', mode: '全自動 / AUTO', auto: true,
-      damage: 34, hsMult: 2.8, pellets: 1, fireRate: 0.095,
-      magSize: 30, reserveStart: 150, reserveMax: 240, reloadTime: 2.05,
-      spreadHip: 0.028, spreadAds: 0.0055,
-      recoilPitch: 0.017, recoilYaw: 0.009, kickZ: 0.075, kickRot: 0.09,
-      adsFov: 50,
-      hipPos: new THREE.Vector3(0.22, -0.22, -0.44),
-      adsPos: new THREE.Vector3(0.0, -0.068, -0.28),
+      damage: 34, hsMult: 2.6, pellets: 1, fireRate: 0.095,
+      magSize: 30, reserveStart: 150, reserveMax: 240, reloadTime: 1.95,
+      spreadHip: 0.022, spreadAds: 0.005,
+      recoilPitch: 0.015, recoilYaw: 0.008, kickZ: 0.058, kickRot: 0.075,
+      adsFov: 52,
+      hipPos: new THREE.Vector3(0.24, -0.24, -0.46),
+      adsPos: new THREE.Vector3(0.0, -0.068, -0.32),
       range: 120
     },
     {
@@ -857,6 +889,17 @@
       hipPos: new THREE.Vector3(0.24, -0.23, -0.48),
       adsPos: new THREE.Vector3(0.0, -0.072, -0.26),
       range: 180
+    },
+    {
+      id: 'annihilator', name: '殲滅者 200連發機槍', mode: '重型全自動 / 200RND', auto: true,
+      damage: 38, hsMult: 2.4, pellets: 1, fireRate: 0.072,
+      magSize: 200, reserveStart: 400, reserveMax: 600, reloadTime: 3.1,
+      spreadHip: 0.036, spreadAds: 0.012,
+      recoilPitch: 0.012, recoilYaw: 0.009, kickZ: 0.048, kickRot: 0.055,
+      adsFov: 56,
+      hipPos: new THREE.Vector3(0.25, -0.25, -0.48),
+      adsPos: new THREE.Vector3(0.0, -0.078, -0.32),
+      range: 135
     },
     {
       id: 'minigun', name: 'M134 旋轉加特林機槍', mode: '狂暴無限 / INFINITE', auto: true,
@@ -1419,6 +1462,65 @@
     return g;
   }
 
+  function buildAnnihilator() {
+    const g = new THREE.Group();
+    // 加厚機匣與上蓋
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.078, 0.36), gunMetal);
+    const feedCover = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.022, 0.22), gunPoly);
+    feedCover.position.set(0, 0.044, -0.04);
+    // 重型散熱護木與雙管造型
+    const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.066, 0.32), gunPoly);
+    handguard.position.set(0, 0.002, -0.32);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.017, 0.56, 12), gunMetal);
+    barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.016, -0.48);
+    const gasTube = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 10), gunMetal);
+    gasTube.rotation.x = Math.PI / 2; gasTube.position.set(0, -0.018, -0.44);
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.020, 0.085, 10), gunMetal);
+    muzzle.rotation.x = Math.PI / 2; muzzle.position.set(0, 0.016, -0.76);
+    // 折疊腳架
+    const bipodL = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.24, 6), gunMetal);
+    bipodL.rotation.x = Math.PI / 2; bipodL.position.set(-0.036, -0.038, -0.42);
+    const bipodR = bipodL.clone(); bipodR.position.x = 0.036;
+    // 200發大型方形彈鼓
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.135, 0.13), gunOlive);
+    mag.position.set(0, -0.102, -0.08);
+    mag.name = 'mag';
+    // 鏤空式紅點瞄準鏡
+    const opticGroup = new THREE.Group();
+    opticGroup.position.set(0, 0.078, -0.04);
+    const opticBase = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.012, 0.078), gunMetal);
+    opticBase.position.set(0, -0.020, 0);
+    const opticLeft = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.036, 0.072), gunMetal);
+    opticLeft.position.set(-0.022, 0, 0);
+    const opticRight = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.036, 0.072), gunMetal);
+    opticRight.position.set(0.022, 0, 0);
+    const opticHood = new THREE.Mesh(new THREE.BoxGeometry(0.049, 0.005, 0.072), gunPoly);
+    opticHood.position.set(0, 0.018, 0);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.039, 0.032), opticGlass);
+    glass.position.set(0, 0, 0.02);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0018, 8, 8), redDotMat);
+    dot.position.set(0, 0, 0.021); dot.renderOrder = 999;
+    opticGroup.add(opticBase, opticLeft, opticRight, opticHood, glass, dot);
+    // 戰術提把與雙手臂
+    const carryHandle = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.018, 0.16), gunMetal);
+    carryHandle.position.set(0.032, 0.056, -0.22);
+    const rightArm = createTacticalArm(false);
+    rightArm.position.set(0.05, -0.095, 0.24);
+    rightArm.rotation.set(-0.18, -0.1, 0.08);
+    rightArm.name = 'rightArm';
+    const leftArm = createTacticalArm(true);
+    leftArm.position.set(-0.095, -0.095, -0.16);
+    leftArm.rotation.set(-0.26, -0.34, -0.22);
+    leftArm.name = 'leftArm';
+    leftArm.userData.basePos = leftArm.position.clone();
+    leftArm.userData.baseRot = leftArm.rotation.clone();
+
+    g.add(receiver, feedCover, handguard, barrel, gasTube, muzzle, bipodL, bipodR, mag, opticGroup, carryHandle, rightArm, leftArm);
+    g.userData.muzzleOffset = new THREE.Vector3(0, 0.016, -0.81);
+    g.userData.magBasePos = mag.position.clone();
+    return g;
+  }
+
   function buildMinigun() {
     const g = new THREE.Group();
     const body = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.34, 12), gunMetal);
@@ -1460,7 +1562,61 @@
     return g;
   }
 
-  const weaponMeshes = [buildM4A1(), buildM870(), buildG17(), buildAWM(), buildMinigun()];
+  function buildWarhammer() {
+    const g = new THREE.Group();
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x6f7882, roughness: 0.34, metalness: 0.88 });
+    const darkSteel = new THREE.MeshStandardMaterial({ color: 0x2a2f35, roughness: 0.45, metalness: 0.82 });
+    const coilMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    function makeGauntlet(isLeft) {
+      const s = isLeft ? -1 : 1;
+      const arm = new THREE.Group();
+      // 裝甲前臂
+      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.11, 0.34), darkSteel);
+      forearm.position.set(0, 0, 0.16);
+      // 重型鋼鐵拳頭主體
+      const fist = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.125, 0.15), steelMat);
+      fist.position.set(0, 0.005, -0.05);
+      // 四顆強化指節釘
+      for (let i = 0; i < 4; i++) {
+        const stud = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.028, 0.032), steelMat);
+        stud.position.set(-0.042 + i * 0.028, 0.028, -0.13);
+        arm.add(stud);
+      }
+      // 護腕發電線圈
+      const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.026, 12), coilMat);
+      coil.rotation.x = Math.PI / 2;
+      coil.position.set(0, 0.005, 0.04);
+      coil.name = isLeft ? 'coilL' : 'coilR';
+      // 拇指護甲
+      const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.046, 0.095), darkSteel);
+      thumb.position.set(-s * 0.075, -0.025, -0.05);
+      thumb.rotation.y = s * 0.32;
+
+      arm.add(forearm, fist, coil, thumb);
+      return arm;
+    }
+
+    const leftFist = makeGauntlet(true);
+    leftFist.position.set(-0.20, -0.04, -0.04);
+    leftFist.rotation.set(0.14, 0.22, -0.12);
+    leftFist.name = 'leftFist';
+    leftFist.userData.basePos = leftFist.position.clone();
+    leftFist.userData.baseRot = leftFist.rotation.clone();
+
+    const rightFist = makeGauntlet(false);
+    rightFist.position.set(0.20, -0.04, -0.04);
+    rightFist.rotation.set(0.14, -0.22, 0.12);
+    rightFist.name = 'rightFist';
+    rightFist.userData.basePos = rightFist.position.clone();
+    rightFist.userData.baseRot = rightFist.rotation.clone();
+
+    g.add(leftFist, rightFist);
+    g.userData.muzzleOffset = new THREE.Vector3(0, 0, -0.35);
+    return g;
+  }
+
+  const weaponMeshes = [buildM4A1(), buildM870(), buildG17(), buildAWM(), buildAnnihilator(), buildMinigun()];
   weaponMeshes.forEach((m, i) => {
     m.visible = (i === 0);
     weaponPivot.add(m);
@@ -1519,9 +1675,12 @@
   let fireballCharge = 0, fireballCastTimer = 0;
   const FIREBALL_REQ = 20;
   const activeFireballs = [];
-  let minigunTimer = 0, prevWpnBeforeMinigun = 0, minigunSpinSpeed = 0;
+  let minigunTimer = 0, prevWpnBeforeMinigun = 0, minigunSpinSpeed = 0, minigunReady = false;
+  let meleeComboStep = 0, meleeComboTimer = 0, meleeSwingTimer = 0, meleeSwingDuration = 0.28, meleeSwingType = 0;
+  let hammerCharging = false, hammerCharge = 0;
   let isBlackoutWave = false;
   const activeGrenades = [];
+  const activeProjectiles = []; // 怪物遠程酸液彈 / 巨石
   const shockwaves = [];
 
   let isFiring = false, isAds = false, isReloading = false;
@@ -1624,6 +1783,42 @@
     updateAlliesHud();
   }
 
+  let subtitleTimer = 0, allyTalkCooldown = 4.0;
+  const ALLY_LINES = {
+    cop: [
+      '全部退後！我盾牌快被咬穿啦！',
+      '誰准你們這群臭殭屍越界的？',
+      '長官，這薪水根本不夠付加班費啊！',
+      '保持隊形，別讓牠們繞到後面！',
+      '我考警專不是為了跟腐肉肉搏的！'
+    ],
+    hunter: [
+      '呵，這群畜生比後山的野豬還蠢。',
+      '瞄準腦袋打，別浪費好子彈！',
+      '老頭子我的獵槍今天可是吃得很飽呢。',
+      '聞到了嗎？這股腐臭味，大的要來了。',
+      '小夥子，槍法不錯，再準一點就跟我一樣了。'
+    ]
+  };
+  const MONSTER_CALLOUTS = {
+    bomber:  { role: 'cop',    text: '小心！會自爆的紅囊腫衝過來了，快退開！' },
+    spitter: { role: 'hunter', text: '該死的噴毒者，別讓那些綠酸液沾到臉！' },
+    flyer:   { role: 'hunter', text: '抬頭！天上有長翅膀的腐翼蝠在盤旋！' },
+    thrower: { role: 'cop',    text: '注意上方！投石巨魔在丟東西了！' },
+    crawler: { role: 'cop',    text: '看腳下！有爬行者貼著地面鑽過來了！' },
+    boss:    { role: 'hunter', text: '老天爺…那隻變異巨漢簡直像台戰車！全力開火！' }
+  };
+
+  function showAllySubtitle(role, text, isWarn = false, dur = 3.2) {
+    const el = document.getElementById('ally-subtitle');
+    if (!el) return;
+    const name = role === 'cop' ? '防暴警員' : '老獵人';
+    el.className = role + (isWarn ? ' warn' : '');
+    el.innerHTML = `<span class="spk">[${name}]</span>${text}`;
+    el.style.opacity = '1';
+    subtitleTimer = dur;
+  }
+
   function updateAlliesHud() {
     allies.forEach((a, i) => {
       const card = document.getElementById('ally-card-' + i);
@@ -1650,46 +1845,93 @@
   const zClothMat = new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.94 });
   const zBloodMat = new THREE.MeshStandardMaterial({ color: 0x5a0d0d, roughness: 0.6 });
   const zBruteMat = new THREE.MeshStandardMaterial({ color: 0x3b2622, roughness: 0.86 });
+  const zAcidMat  = new THREE.MeshStandardMaterial({ color: 0x52d63a, emissive: 0x1a5e10, roughness: 0.45 });
+  const zBombMat  = new THREE.MeshStandardMaterial({ color: 0xff3b2f, emissive: 0x991100, roughness: 0.35 });
+  const zFlyMat   = new THREE.MeshStandardMaterial({ color: 0x2f2938, roughness: 0.78 });
   const zEyeMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+
+  function getMonsterName(type) {
+    switch (type) {
+      case 'boss': return '變異巨漢';
+      case 'brute': return '重裝體';
+      case 'runner': return '狂奔者';
+      case 'crawler': return '爬行者';
+      case 'flyer': return '腐翼蝠';
+      case 'spitter': return '噴毒者';
+      case 'thrower': return '投石巨魔';
+      case 'bomber': return '自爆狂';
+      default: return '感染者';
+    }
+  }
 
   function spawnWaveZombie(forceBoss = false) {
     const r = Math.random();
     let type = 'walker', hp = 70 + wave * 12, speed = 2.1 + Math.random() * 0.6, dmg = 14, scale = 1.0;
+    let flyHeight = 0, attackRange = 1.35, rangedCooldown = 0;
+
     if (forceBoss) {
       type = 'boss'; hp = 680 + wave * 140; speed = 2.05; dmg = 34; scale = 1.75;
-    } else if (wave >= 2 && r < 0.28) {
+    } else if (r < 0.14) {
+      type = 'crawler'; hp = 45 + wave * 8; speed = 4.6 + Math.random() * 0.7; dmg = 12; scale = 0.85;
+    } else if (r < 0.28) {
+      type = 'flyer'; hp = 52 + wave * 9; speed = 4.0 + Math.random() * 0.6; dmg = 11; scale = 0.92;
+      flyHeight = 2.6 + Math.random() * 1.4;
+    } else if (r < 0.41) {
+      type = 'spitter'; hp = 62 + wave * 10; speed = 2.2; dmg = 14; scale = 0.98;
+      attackRange = 15; rangedCooldown = 2.0 + Math.random();
+    } else if (r < 0.52) {
+      type = 'thrower'; hp = 120 + wave * 18; speed = 1.85; dmg = 22; scale = 1.18;
+      attackRange = 18; rangedCooldown = 2.6 + Math.random();
+    } else if (r < 0.63) {
+      type = 'bomber'; hp = 58 + wave * 8; speed = 3.85; dmg = 38; scale = 1.04;
+    } else if (wave >= 2 && r < 0.80) {
       type = 'runner'; hp = 48 + wave * 8; speed = 4.1 + Math.random() * 0.7; dmg = 10; scale = 0.94;
-    } else if (wave >= 3 && r > 0.82) {
+    } else if (wave >= 3 && r > 0.90) {
       type = 'brute'; hp = 190 + wave * 28; speed = 1.65; dmg = 26; scale = 1.32;
     }
 
     const group = new THREE.Group();
-    const cloth = type === 'brute' ? zBruteMat : zClothMat;
+    const cloth = (type === 'brute' || type === 'thrower') ? zBruteMat : (type === 'spitter' ? zAcidMat : (type === 'flyer' ? zFlyMat : zClothMat));
 
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.21, 0.68, 10), cloth);
     torso.scale.set(1.12, 1, 0.74);
-    torso.position.y = 1.12; torso.castShadow = true;
-    const chestBlood = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), zBloodMat);
-    chestBlood.scale.set(1.1, 0.9, 0.35);
+    torso.position.y = type === 'crawler' ? 0.36 : 1.12;
+    torso.rotation.x = type === 'crawler' ? Math.PI * 0.42 : 0;
+    torso.castShadow = true;
+
+    const chestBlood = new THREE.Mesh(new THREE.SphereGeometry(type === 'bomber' ? 0.24 : 0.16, 8, 8), type === 'bomber' ? zBombMat : zBloodMat);
+    chestBlood.scale.set(1.1, 0.9, type === 'bomber' ? 0.9 : 0.35);
     chestBlood.position.set(0, 0.14, 0.18);
     torso.add(chestBlood);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.185, 12, 10), zSkinMat);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.185, 12, 10), type === 'spitter' ? zAcidMat : (type === 'flyer' ? zFlyMat : zSkinMat));
     head.scale.set(0.92, 1.08, 0.98);
-    head.position.set(0, 1.66, 0.04); head.castShadow = true;
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), zEyeMat);
-    eyeL.position.set(-0.068, 1.69, 0.19);
+    head.position.set(0, type === 'crawler' ? 0.42 : 1.66, type === 'crawler' ? 0.42 : 0.04);
+    head.castShadow = true;
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), type === 'spitter' ? new THREE.MeshBasicMaterial({ color: 0x99ff44 }) : zEyeMat);
+    eyeL.position.set(-0.068, head.position.y + 0.03, head.position.z + 0.15);
     const eyeR = eyeL.clone(); eyeR.position.x = 0.068;
 
-    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.056, 0.62, 8), zSkinMat);
-    armL.position.set(-0.36, 1.2, 0.22); armL.rotation.x = -Math.PI * 0.44;
-    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.056, 0.62, 8), zSkinMat);
-    armR.position.set(0.36, 1.2, 0.22); armR.rotation.x = -Math.PI * 0.44;
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.056, 0.62, 8), type === 'flyer' ? zFlyMat : zSkinMat);
+    const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.056, 0.62, 8), type === 'flyer' ? zFlyMat : zSkinMat);
+    if (type === 'flyer') {
+      // 翅膀造型
+      armL.scale.set(0.4, 1.7, 2.2); armL.position.set(-0.56, 1.25, 0); armL.rotation.z = 0.65;
+      armR.scale.set(0.4, 1.7, 2.2); armR.position.set(0.56, 1.25, 0); armR.rotation.z = -0.65;
+    } else if (type === 'crawler') {
+      armL.position.set(-0.34, 0.25, 0.22); armL.rotation.x = -Math.PI * 0.48;
+      armR.position.set(0.34, 0.25, 0.22); armR.rotation.x = -Math.PI * 0.48;
+    } else {
+      armL.position.set(-0.36, 1.2, 0.22); armL.rotation.x = -Math.PI * 0.44;
+      armR.position.set(0.36, 1.2, 0.22); armR.rotation.x = -Math.PI * 0.44;
+    }
 
     const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.072, 0.76, 8), cloth);
-    legL.position.set(-0.14, 0.38, 0);
+    legL.position.set(-0.14, type === 'crawler' ? 0.16 : 0.38, type === 'crawler' ? -0.35 : 0);
+    if (type === 'crawler') legL.rotation.x = Math.PI * 0.45;
     const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.072, 0.76, 8), cloth);
-    legR.position.set(0.14, 0.38, 0);
+    legR.position.set(0.14, type === 'crawler' ? 0.16 : 0.38, type === 'crawler' ? -0.35 : 0);
+    if (type === 'crawler') legR.rotation.x = Math.PI * 0.45;
 
     group.add(torso, head, eyeL, eyeR, armL, armR, legL, legR);
     group.scale.setScalar(scale);
@@ -1697,13 +1939,13 @@
     const side = Math.floor(Math.random() * 4);
     const spread = (Math.random() - 0.5) * (ARENA_HALF * 1.7);
     const edge = ARENA_HALF - 2.6;
-    if (side === 0) group.position.set(spread, 0, -edge);
-    else if (side === 1) group.position.set(spread, 0, edge);
-    else if (side === 2) group.position.set(-edge, 0, spread);
-    else group.position.set(edge, 0, spread);
+    if (side === 0) group.position.set(spread, flyHeight, -edge);
+    else if (side === 1) group.position.set(spread, flyHeight, edge);
+    else if (side === 2) group.position.set(-edge, flyHeight, spread);
+    else group.position.set(edge, flyHeight, spread);
 
     const z = {
-      type, hp, speed, damage: dmg, scale, alive: true,
+      type, hp, speed, damage: dmg, scale, alive: true, flyHeight, attackRange, rangedCooldown,
       group, head, eyeL, eyeR, torso, armL, armR, legL, legR,
       animPhase: Math.random() * 6, groanTimer: 1.2 + Math.random() * 3.0,
       attackCooldown: 0.4, deathTimer: 0, dismembered: false
@@ -1713,34 +1955,12 @@
 
     scene.add(group);
     zombies.push(z);
-  }
 
-  function spawnSupplyCrate(x, z) {
-    const crate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.42, 0.42),
-      new THREE.MeshStandardMaterial({ color: 0xc9963a, emissive: 0x3b2608, roughness: 0.5, metalness: 0.3 })
-    );
-    crate.position.set(x, 0.35, z);
-    crate.castShadow = true;
-    scene.add(crate);
-    supplies.push(crate);
-  }
-
-  /* =========================================================
-   * 7. 粒子、彈道、彈殼與血泊效果
-   * ========================================================= */
-  function spawnParticles(pos, normal, colorHex, count, speed, gravity) {
-    const geo = new THREE.BoxGeometry(0.055, 0.055, 0.055);
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-    for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.copy(pos);
-      const vel = normal.clone().multiplyScalar(speed * (0.4 + Math.random() * 0.7));
-      vel.x += (Math.random() - 0.5) * speed;
-      vel.y += Math.random() * speed * 0.7;
-      vel.z += (Math.random() - 0.5) * speed;
-      scene.add(m);
-      particles.push({ mesh: m, vel, gravity, life: 0.32 + Math.random() * 0.25 });
+    // 特殊怪物登場時，隊友高機率主動警示
+    if (MONSTER_CALLOUTS[type] && allyTalkCooldown < 1.5 && Math.random() < (type === 'boss' ? 1.0 : 0.45)) {
+      const c = MONSTER_CALLOUTS[type];
+      showAllySubtitle(c.role, c.text, true, 3.4);
+      allyTalkCooldown = 5.5;
     }
   }
 
@@ -1777,6 +1997,55 @@
     if (decals.length > 42) {
       const old = decals.shift();
       scene.remove(old);
+    }
+  }
+
+  // 生成補給箱（回復生命與備用彈藥）
+  function spawnSupplyCrate(x, z) {
+    const group = new THREE.Group();
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0x2f4833, roughness: 0.65, metalness: 0.35 });
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xd8a24a });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x7ee081, transparent: true, opacity: 0.45 });
+
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.52), boxMat);
+    box.position.y = 0.25;
+    box.castShadow = true;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.09, 0.54), stripeMat);
+    stripe.position.y = 0.28;
+    const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.04, 0.58), glowMat);
+    beacon.position.y = 0.04;
+
+    group.add(box, stripe, beacon);
+    group.position.set(x, 0, z);
+    scene.add(group);
+    supplies.push(group);
+
+    if (supplies.length > 14) {
+      const oldest = supplies.shift();
+      scene.remove(oldest);
+    }
+  }
+
+  // 生成粒子（火花、血滴、煙霧、電弧）
+  function spawnParticles(pos, normal, colorHex, count, speed, gravity = 9.8) {
+    const geo = new THREE.BoxGeometry(0.06, 0.06, 0.06);
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(pos);
+      const dir = normal.clone().add(new THREE.Vector3(
+        (Math.random() - 0.5) * 1.4,
+        (Math.random() - 0.3) * 1.2,
+        (Math.random() - 0.5) * 1.4
+      )).normalize();
+      const vel = dir.multiplyScalar(speed * (0.4 + Math.random() * 0.85));
+      scene.add(mesh);
+      particles.push({
+        mesh,
+        vel,
+        gravity,
+        life: 0.25 + Math.random() * 0.35
+      });
     }
   }
 
@@ -1841,6 +2110,7 @@
   function fireWeapon() {
     const def = WEAPON_DEFS[curWpn];
     const st = wpnState[curWpn];
+    if (def.melee) return;
     if (isReloading || fireCooldown > 0) return;
 
     if (st.mag <= 0) {
@@ -1935,11 +2205,9 @@
 
     comboCount++;
     comboTimer = 4.5;
-    if (comboCount === 10 && minigunTimer <= 0) {
-      minigunTimer = 10.0;
-      prevWpnBeforeMinigun = curWpn < 4 ? curWpn : 0;
-      switchWeapon(4);
-      addFeed('★ 10連殺狂暴！強制切換旋轉加特林機槍（無限子彈 10秒）！', 'supply');
+    if (comboCount >= 10 && !minigunReady && minigunTimer <= 0) {
+      minigunReady = true;
+      addFeed('★ 10連殺達成！按 [V] 手動啟動旋轉加特林機槍（無限子彈 10秒）！', 'supply');
       Sound.playMedalSound('dismember');
     }
     if (weaponId !== 'fireball') {
@@ -1973,7 +2241,7 @@
       spawnParticles(centerPos, blowDir, 0x8f1111, 22, 6.5, 11);
       spawnBloodPool(z.group.position.x, z.group.position.z, z.scale * 1.45);
       showMedal('dismember', '殘暴肢解', 'DISMEMBERMENT');
-      addFeed(`${weaponId === 'grenade' ? '爆破肢解' : '近距肢解'} [${z.type === 'boss' ? '變異巨漢' : z.type === 'brute' ? '重裝體' : '感染者'}] +$${cashGain}`, 'hs');
+      addFeed(`${weaponId === 'grenade' ? '爆破肢解' : '近距肢解'} [${getMonsterName(z.type)}] +$${cashGain}`, 'hs');
     } else if (isHead) {
       z.head.visible = false;
       z.eyeL.visible = false;
@@ -1984,14 +2252,29 @@
       spawnParticles(headPos, blowDir, 0x8f1111, 16, 5.5, 11);
       spawnBloodPool(z.group.position.x, z.group.position.z, z.scale * 1.15);
       showMedal('headshot', '精準爆頭', 'HEADSHOT');
-      addFeed(`爆頭擊殺 [${z.type === 'boss' ? '變異巨漢' : z.type === 'brute' ? '重裝體' : '感染者'}] +$${cashGain}`, 'hs');
+      addFeed(`爆頭擊殺 [${getMonsterName(z.type)}] +$${cashGain}`, 'hs');
     } else {
       spawnBloodPool(z.group.position.x, z.group.position.z, z.scale);
-      addFeed(`擊殺 [${z.type === 'boss' ? '變異巨漢' : z.type === 'brute' ? '重裝體' : '感染者'}] +$${cashGain}`, '');
+      addFeed(`擊殺 [${getMonsterName(z.type)}] +$${cashGain}`, '');
     }
 
     if (Math.random() < 0.14) spawnSupplyCrate(z.group.position.x, z.group.position.z);
     updateHud();
+  }
+
+  function spawnEnemyProjectile(startPos, targetPos, isRock) {
+    const geo = new THREE.SphereGeometry(isRock ? 0.28 : 0.14, 8, 8);
+    const mat = new THREE.MeshBasicMaterial({ color: isRock ? 0x6b5a4b : 0x66ff33 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(startPos);
+    const dir = targetPos.clone().sub(startPos);
+    const dist = Math.max(1, dir.length());
+    dir.normalize();
+    const speed = isRock ? 13.5 : 17.5;
+    const vel = dir.multiplyScalar(speed);
+    if (isRock) vel.y += Math.min(6.5, dist * 0.28);
+    scene.add(mesh);
+    activeProjectiles.push({ mesh, vel, isRock, dmg: isRock ? 20 : 12, life: 4.5 });
   }
 
   function throwGrenade() {
@@ -2028,76 +2311,91 @@
     const radius = 9.5;
     for (const z of zombies) {
       if (!z.alive) continue;
-      const d = z.group.position.distanceTo(pos);
-      if (d < radius) {
-        const dmg = (1 - d / radius) * 420 * dmgUpgrade + 120;
+      const dist = z.group.position.distanceTo(pos);
+      if (dist < radius) {
+        const dmg = 260 * (1 - (dist / radius) * 0.55);
         z.hp -= dmg;
-        if (z.hp <= 0) killZombie(z, false, 'grenade', d);
+        if (z.hp <= 0 && z.alive) killZombie(z, false, 'grenade', dist);
       }
     }
-  }
-
-  function castFireball() {
-    if (fireballCharge < FIREBALL_REQ || fireballCastTimer > 0 || gameState !== STATE.PLAY) return;
-    fireballCharge = 0;
-    fireballCastTimer = 0.52;
-    isAds = false; isFiring = false;
-    weaponPivot.visible = false;
-    fireballHands.visible = true;
-    Sound.playExplosion();
     updateHud();
-
-    setTimeout(() => {
-      if (gameState !== STATE.PLAY) return;
-      const orbGroup = new THREE.Group();
-      const core = new THREE.Mesh(
-        new THREE.SphereGeometry(0.32, 14, 14),
-        new THREE.MeshBasicMaterial({ color: 0xffe066 })
-      );
-      const outer = new THREE.Mesh(
-        new THREE.SphereGeometry(0.48, 14, 14),
-        new THREE.MeshBasicMaterial({ color: 0xff4500, transparent: true, opacity: 0.65 })
-      );
-      const light = new THREE.PointLight(0xff6600, 4.5, 16, 1.5);
-      orbGroup.add(core, outer, light);
-
-      const start = camera.position.clone().add(new THREE.Vector3(0, -0.1, 0));
-      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-      orbGroup.position.copy(start).addScaledVector(dir, 0.9);
-      scene.add(orbGroup);
-      activeFireballs.push({ mesh: orbGroup, vel: dir.multiplyScalar(28), life: 2.5 });
-      kickZ = 0.15; shakeTimer = 0.18;
-    }, 180);
   }
 
-  function explodeFireball(pos) {
-    Sound.playExplosion();
-    shakeTimer = 0.6;
-    spawnParticles(pos, new THREE.Vector3(0, 1, 0), 0xff4500, 38, 12.5, 6);
-    spawnParticles(pos, new THREE.Vector3(0, 1, 0), 0xffe066, 26, 9.5, 3);
-    spawnParticles(pos, new THREE.Vector3(0, 1, 0), 0x222222, 20, 6.0, -1.6);
-    const sw = new THREE.Mesh(
-      new THREE.SphereGeometry(0.9, 18, 18),
-      new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.72 })
-    );
-    sw.position.copy(pos);
-    scene.add(sw);
-    shockwaves.push({ mesh: sw, life: 0.45, maxLife: 0.45 });
+  function performHammerAttack(isHeavy) {
+    const def = WEAPON_DEFS[4];
+    if (fireCooldown > 0) return;
+    if (isHeavy) {
+      meleeSwingType = 4; // 由上往下蓄力重劈
+      meleeSwingDuration = 0.36;
+      fireCooldown = 0.62;
+    } else {
+      meleeComboStep = (meleeComboTimer > 0) ? (meleeComboStep % 3) + 1 : 1;
+      meleeComboTimer = 1.05;
+      meleeSwingType = meleeComboStep;
+      meleeSwingDuration = meleeComboStep === 3 ? 0.32 : 0.24;
+      fireCooldown = meleeComboStep === 3 ? 0.48 : 0.32;
+    }
+    meleeSwingTimer = meleeSwingDuration;
+    Sound.playMeleeSwing(isHeavy || meleeComboStep === 3);
 
-    const radius = 12.5;
-    for (const z of zombies) {
-      if (!z.alive) continue;
-      const d = z.group.position.distanceTo(pos);
-      if (d < radius) {
-        const dmg = (1 - d / radius) * 550 * dmgUpgrade + 180;
-        z.hp -= dmg;
-        if (z.hp <= 0) killZombie(z, false, 'fireball', d);
+    // 近戰判定（蓄力重擊支援爆頭！）
+    const targets = [];
+    zombies.forEach(z => {
+      if (z.alive) targets.push(z.head, z.torso, z.armL, z.armR, z.legL, z.legR);
+    });
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    raycaster.far = isHeavy ? def.range + 0.9 : def.range;
+    const hits = raycaster.intersectObjects(targets, false);
+    const dmgMult = isHeavy ? 2.85 : (meleeComboStep === 3 ? 1.65 : 1.0);
+    const baseDmg = def.damage * dmgUpgrade * dmgMult;
+
+    let hitAny = false, hitHead = false;
+    const hitSet = new Set();
+    if (hits.length > 0) {
+      const h = hits[0];
+      const z = h.object.userData && h.object.userData.zombie;
+      if (z && z.alive) {
+        hitSet.add(z);
+        const isHead = !!h.object.userData.isHead && isHeavy;
+        z.hp -= baseDmg * (isHead ? def.hsMult : 1);
+        hitAny = true; if (isHead) hitHead = true;
+        spawnParticles(h.point, new THREE.Vector3(0, 1, 0), 0x8f1111, isHeavy ? 18 : 9, 5.2, 11);
+        if (z.hp <= 0) killZombie(z, isHead, isHeavy ? 'm870' : 'hammer', h.distance);
       }
+    }
+    // 橫掃與重劈的額外近身範圍濺射
+    const range = isHeavy ? 4.4 : 3.4;
+    for (const z of zombies) {
+      if (!z.alive || hitSet.has(z)) continue;
+      const toZ = z.group.position.clone().sub(player.pos); toZ.y = 0;
+      const dist = toZ.length();
+      if (dist < range) {
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize();
+        if (toZ.normalize().dot(fwd) > (isHeavy ? 0.35 : 0.45)) {
+          z.hp -= baseDmg * 0.72;
+          hitAny = true;
+          if (z.hp <= 0) killZombie(z, false, isHeavy ? 'm870' : 'hammer', dist);
+        }
+      }
+    }
+
+    if (hitAny) {
+      Sound.playMeleeHit(isHeavy || meleeComboStep === 3);
+      if (isHeavy) {
+        const sparkPos = camera.position.clone().add(new THREE.Vector3(0, -0.08, -1.8).applyQuaternion(camera.quaternion));
+        spawnParticles(sparkPos, new THREE.Vector3(0, 1, 0), 0x38bdf8, 22, 8.5, 6);
+      }
+      shakeTimer = isHeavy ? 0.32 : 0.14;
+      const hm = document.getElementById('hitmarker');
+      hm.classList.toggle('headshot', hitHead);
+      hm.style.opacity = '1';
+      hitmarkerTimer = 0.16;
+      updateHud();
     }
   }
 
   function startReload() {
-    if (minigunTimer > 0) return;
+    if (minigunTimer > 0 || WEAPON_DEFS[curWpn].melee) return;
     const def = WEAPON_DEFS[curWpn];
     const st = wpnState[curWpn];
     if (isReloading || st.mag >= Math.round(def.magSize * magUpgrade) || st.reserve <= 0) return;
@@ -2111,7 +2409,7 @@
   }
 
   function switchWeapon(idx) {
-    if (minigunTimer > 0 && idx !== 4) return;
+    if (minigunTimer > 0 && idx !== 5) return;
     if (idx === curWpn || idx < 0 || idx >= WEAPON_DEFS.length) return;
     curWpn = idx;
     isReloading = false;
@@ -2207,14 +2505,14 @@
     document.getElementById('wpn-name').textContent = def.name;
     document.getElementById('wpn-mode').textContent = minigunTimer > 0
       ? `狂暴倒數 ${minigunTimer.toFixed(1)}s / INFINITE`
-      : def.mode;
+      : (def.melee && hammerCharging ? `蓄力中 ${Math.round(hammerCharge * 100)}%` : def.mode);
     const magEl = document.getElementById('ammo-mag');
-    magEl.textContent = minigunTimer > 0 ? '∞' : st.mag;
-    magEl.classList.toggle('low', minigunTimer <= 0 && st.mag <= Math.ceil(def.magSize * 0.25));
-    document.getElementById('ammo-res').textContent = minigunTimer > 0 ? '∞' : st.reserve;
+    magEl.textContent = (minigunTimer > 0 || def.melee) ? '∞' : st.mag;
+    magEl.classList.toggle('low', minigunTimer <= 0 && !def.melee && st.mag <= Math.ceil(def.magSize * 0.25));
+    document.getElementById('ammo-res').textContent = (minigunTimer > 0 || def.melee) ? '∞' : st.reserve;
     document.getElementById('reload-prompt').style.opacity = (minigunTimer <= 0 && st.mag === 0 && st.reserve > 0) ? '1' : '0';
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       document.getElementById('slot-' + i).classList.toggle('active', i === curWpn);
     }
     const fl = document.getElementById('flashlight-pill');
@@ -2234,6 +2532,20 @@
       fbPill.style.color = '';
       fbPill.style.borderColor = '';
     }
+
+    const mgPill = document.getElementById('minigun-pill');
+    if (mgPill) {
+      if (minigunTimer > 0) {
+        mgPill.textContent = `V 加特林：${minigunTimer.toFixed(1)}s`;
+        mgPill.classList.add('on');
+      } else if (minigunReady) {
+        mgPill.textContent = 'V 加特林：就緒！';
+        mgPill.classList.add('on');
+      } else {
+        mgPill.textContent = `V 加特林：${Math.min(10, comboCount)}/10`;
+        mgPill.classList.remove('on');
+      }
+    }
   }
 
   function resetGame() {
@@ -2242,6 +2554,7 @@
     decals.forEach(d => scene.remove(d)); decals.length = 0;
     gibs.forEach(g => scene.remove(g.mesh)); gibs.length = 0;
     activeGrenades.forEach(g => scene.remove(g.mesh)); activeGrenades.length = 0;
+    activeProjectiles.forEach(p => scene.remove(p.mesh)); activeProjectiles.length = 0;
     activeFireballs.forEach(f => scene.remove(f.mesh)); activeFireballs.length = 0;
     shockwaves.forEach(s => scene.remove(s.mesh)); shockwaves.length = 0;
     player.pos.set(0, 1.72, 16);
@@ -2254,7 +2567,7 @@
     dmgUpgrade = 1.0; magUpgrade = 1.0; reloadUpgrade = 1.0;
     comboCount = 0; comboTimer = 0; isBlackoutWave = false;
     fireballCharge = 0; fireballCastTimer = 0;
-    minigunTimer = 0; prevWpnBeforeMinigun = 0; minigunSpinSpeed = 0;
+    minigunTimer = 0; prevWpnBeforeMinigun = 0; minigunSpinSpeed = 0; minigunReady = false;
     fireballHands.visible = false;
     curWpn = 0; weaponMeshes.forEach((m, i) => m.visible = (i === 0));
     isReloading = false; isAds = false; isFiring = false;
@@ -2302,8 +2615,18 @@
     if (e.code === 'Digit2') switchWeapon(1);
     if (e.code === 'Digit3') switchWeapon(2);
     if (e.code === 'Digit4') switchWeapon(3);
+    if (e.code === 'Digit5') switchWeapon(4);
     if (e.code === 'KeyG') throwGrenade();
     if (e.code === 'KeyQ') castFireball();
+    if (e.code === 'KeyV' && minigunReady && minigunTimer <= 0) {
+      minigunReady = false;
+      minigunTimer = 10.0;
+      prevWpnBeforeMinigun = curWpn < 5 ? curWpn : 0;
+      switchWeapon(5);
+      addFeed('★ 旋轉加特林機槍已啟動！（無限子彈 10秒）', 'supply');
+      Sound.playMedalSound('dismember');
+      updateHud();
+    }
     if (e.code === 'KeyP') document.exitPointerLock();
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -2323,20 +2646,33 @@
       return;
     }
     if (e.button === 0) {
-      isFiring = true;
-      fireWeapon();
+      if (WEAPON_DEFS[curWpn].melee) {
+        hammerCharging = true;
+        hammerCharge = 0;
+      } else {
+        isFiring = true;
+        fireWeapon();
+      }
     } else if (e.button === 2) {
       isAds = true;
     }
   });
   window.addEventListener('mouseup', e => {
-    if (e.button === 0) isFiring = false;
+    if (e.button === 0) {
+      if (WEAPON_DEFS[curWpn].melee && hammerCharging) {
+        hammerCharging = false;
+        performHammerAttack(hammerCharge >= 0.42);
+        hammerCharge = 0;
+        updateHud();
+      }
+      isFiring = false;
+    }
     if (e.button === 2) isAds = false;
   });
   window.addEventListener('contextmenu', e => e.preventDefault());
   window.addEventListener('wheel', e => {
     if (gameState !== STATE.PLAY) return;
-    const len = WEAPON_DEFS.length;
+    const len = 5;
     const next = (curWpn + (e.deltaY > 0 ? 1 : -1) + len) % len;
     switchWeapon(next);
   });
@@ -2511,7 +2847,7 @@
 
     if (minigunTimer > 0) {
       minigunTimer -= dt;
-      const bc = weaponMeshes[4].getObjectByName('barrelCluster');
+      const bc = weaponMeshes[5].getObjectByName('barrelCluster');
       if (bc) {
         minigunSpinSpeed = THREE.MathUtils.lerp(minigunSpinSpeed, isFiring ? 32 : 8, dt * 8);
         bc.rotation.z += minigunSpinSpeed * dt;
@@ -2523,6 +2859,17 @@
         addFeed('加特林機槍時間結束，已切回原武器', '');
       }
       updateHud();
+    }
+    if (meleeComboTimer > 0) meleeComboTimer -= dt;
+    if (def.melee && hammerCharging) {
+      hammerCharge = Math.min(1.0, hammerCharge + dt * 1.45);
+      updateHud();
+      if (hammerCharge >= 1.0) {
+        hammerCharging = false;
+        performHammerAttack(true);
+        hammerCharge = 0;
+        updateHud();
+      }
     }
     if (fireCooldown > 0) fireCooldown -= dt;
     if (isFiring && def.auto && !isReloading) fireWeapon();
@@ -2584,30 +2931,68 @@
     let rPosX = 0, rPosY = 0, rPosZ = 0;
     let rRotX = kickRot, rRotY = 0, rRotZ = 0;
 
-    if (isReloading) {
-      const p = Math.min(1, reloadTimer / def.reloadTime);
-      if (def.id === 'm4a1') {
+    if (def.melee) {
+      const lf = curMesh.getObjectByName('leftFist');
+      const rf = curMesh.getObjectByName('rightFist');
+      if (lf && rf) {
+        if (hammerCharging) {
+          // 右拳蓄力收回並劇烈震動
+          rf.position.set(
+            rf.userData.basePos.x + 0.06 * hammerCharge + (Math.random() - 0.5) * 0.015 * hammerCharge,
+            rf.userData.basePos.y - 0.04 * hammerCharge,
+            rf.userData.basePos.z + 0.18 * hammerCharge
+          );
+          rf.rotation.set(0.0, -0.08, 0.05);
+          lf.position.set(lf.userData.basePos.x + 0.04 * hammerCharge, lf.userData.basePos.y + 0.04 * hammerCharge, lf.userData.basePos.z - 0.08 * hammerCharge);
+          if (Math.random() < 0.35 * hammerCharge) {
+            const sp = new THREE.Vector3(); rf.getWorldPosition(sp);
+            spawnParticles(sp, new THREE.Vector3(0, 1, 0), 0x38bdf8, 1, 2.2, 1);
+          }
+        } else if (meleeSwingTimer > 0) {
+          meleeSwingTimer -= dt;
+          const p = 1 - Math.max(0, meleeSwingTimer / meleeSwingDuration);
+          const s = Math.sin(p * Math.PI);
+          if (meleeSwingType === 1) { // 左鉤拳
+            lf.position.set(lf.userData.basePos.x + s * 0.24, lf.userData.basePos.y + s * 0.08, lf.userData.basePos.z - s * 0.36);
+            lf.rotation.set(0.05, 0.24 - s * 1.1, -0.25);
+            rf.position.lerp(rf.userData.basePos, Math.min(1, dt * 14));
+          } else if (meleeSwingType === 2) { // 右鉤拳
+            rf.position.set(rf.userData.basePos.x - s * 0.24, rf.userData.basePos.y + s * 0.08, rf.userData.basePos.z - s * 0.36);
+            rf.rotation.set(0.05, -0.24 + s * 1.1, 0.25);
+            lf.position.lerp(lf.userData.basePos, Math.min(1, dt * 14));
+          } else if (meleeSwingType === 3) { // 雙重交替連擊重鉤拳
+            lf.position.set(lf.userData.basePos.x + s * 0.2, lf.userData.basePos.y + s * 0.1, lf.userData.basePos.z - s * 0.42);
+            rf.position.set(rf.userData.basePos.x - s * 0.2, rf.userData.basePos.y + s * 0.1, rf.userData.basePos.z - s * 0.42);
+          } else { // 蓄力發電直拳！
+            rf.position.set(0.06 * (1 - s) + 0.04 * s, -0.02, rf.userData.basePos.z - s * 0.62);
+            rf.rotation.set(0, 0, 0);
+            lf.position.set(lf.userData.basePos.x, lf.userData.basePos.y - 0.05 * s, lf.userData.basePos.z + 0.12 * s);
+          }
+        } else {
+          lf.position.lerp(lf.userData.basePos, Math.min(1, dt * 14));
+          lf.rotation.set(lf.userData.baseRot.x, lf.userData.baseRot.y, lf.userData.baseRot.z);
+          rf.position.lerp(rf.userData.basePos, Math.min(1, dt * 14));
+          rf.rotation.set(rf.userData.baseRot.x, rf.userData.baseRot.y, rf.userData.baseRot.z);
+        }
+      }
+    } else if (isReloading) {
+      const effectiveReload = def.reloadTime * reloadUpgrade * (comboCount >= 3 ? 0.85 : 1.0);
+      const p = Math.min(1, reloadTimer / effectiveReload);
+      if (def.id === 'm4a1' || def.id === 'awm' || def.id === 'annihilator') {
         const tilt = Math.sin(p * Math.PI);
-        rPosX = 0.06 * tilt; rPosY = -0.05 * tilt;
-        rRotX += 0.22 * tilt; rRotZ = -0.45 * tilt;
+        rPosY = -0.04 * tilt; rRotX += 0.22 * tilt; rRotZ = -0.25 * tilt;
         if (leftArm && mag) {
           const bp = leftArm.userData.basePos;
           const mb = curMesh.userData.magBasePos;
-          if (p < 0.35) {
-            const t = p / 0.35;
-            leftArm.position.set(bp.x + 0.08 * t, bp.y - 0.14 * t, bp.z + 0.08 * t);
+          if (p < 0.38) {
+            const t = p / 0.38;
             mag.position.set(mb.x, mb.y - 0.18 * t, mb.z);
-          } else if (p < 0.68) {
-            const t = (p - 0.35) / 0.33;
-            leftArm.position.set(bp.x + 0.08 * (1 - t * 0.2), bp.y - 0.14 * (1 - t), bp.z + 0.08);
+            leftArm.position.set(bp.x + 0.04 * t, bp.y - 0.14 * t, bp.z);
+          } else if (p < 0.72) {
+            const t = (p - 0.38) / 0.34;
             mag.position.set(mb.x, mb.y - 0.18 * (1 - t), mb.z);
-          } else if (p < 0.88) {
-            const t = Math.sin(((p - 0.68) / 0.2) * Math.PI);
-            leftArm.position.set(bp.x + 0.04 * t, bp.y + 0.06 * t, bp.z + 0.14 * t);
-            mag.position.copy(mb);
+            leftArm.position.set(bp.x + 0.04 * (1 - t), bp.y - 0.14 * (1 - t), bp.z);
           } else {
-            const t = (p - 0.88) / 0.12;
-            leftArm.position.lerp(bp, t);
             mag.position.copy(mb);
           }
         }
@@ -2714,6 +3099,7 @@
           a.hp = a.maxHp;
           a.group.rotation.x = 0;
           addFeed(`${a.name} 已滿血復活重新加入戰鬥！`, 'supply');
+          showAllySubtitle(a.role, a.role === 'cop' ? '呼…我回來了！誰剛才說我掛了？' : '老骨頭還沒散呢，繼續狩獵！', false, 3.0);
         }
         continue;
       }
@@ -2758,6 +3144,26 @@
     }
     updateAlliesHud();
 
+    // 隊友字幕倒數與隨機戰鬥垃圾話
+    if (subtitleTimer > 0) {
+      subtitleTimer -= dt;
+      if (subtitleTimer <= 0) {
+        const el = document.getElementById('ally-subtitle');
+        if (el) el.style.opacity = '0';
+      }
+    }
+    allyTalkCooldown -= dt;
+    if (allyTalkCooldown <= 0 && zombies.some(z => z.alive)) {
+      const aliveAllies = allies.filter(a => a.alive);
+      if (aliveAllies.length > 0) {
+        const speaker = aliveAllies[Math.floor(Math.random() * aliveAllies.length)];
+        const pool = ALLY_LINES[speaker.role];
+        const line = pool[Math.floor(Math.random() * pool.length)];
+        showAllySubtitle(speaker.role, line, false, 3.2);
+      }
+      allyTalkCooldown = 6.5 + Math.random() * 5.0;
+    }
+
     if (zombiesToSpawn > 0) {
       spawnTimer -= dt;
       if (spawnTimer <= 0 && zombies.filter(z => z.alive).length < 42) {
@@ -2799,11 +3205,17 @@
       if (targetDist > 0.01) toT.divideScalar(targetDist);
 
       z.group.rotation.y = Math.atan2(toT.x, toT.z);
-      z.animPhase += dt * (z.type === 'runner' ? 11 : 6.2);
-      z.legL.rotation.x = Math.sin(z.animPhase) * 0.52;
-      z.legR.rotation.x = -Math.sin(z.animPhase) * 0.52;
-      z.armL.rotation.x = -Math.PI * 0.44 + Math.sin(z.animPhase) * 0.16;
-      z.armR.rotation.x = -Math.PI * 0.44 - Math.sin(z.animPhase) * 0.16;
+      z.animPhase += dt * (z.type === 'runner' || z.type === 'crawler' ? 11.5 : (z.type === 'flyer' ? 13 : 6.2));
+      if (z.type === 'flyer') {
+        z.armL.rotation.z = 0.65 + Math.sin(z.animPhase) * 0.6;
+        z.armR.rotation.z = -0.65 - Math.sin(z.animPhase) * 0.6;
+        z.group.position.y = z.flyHeight + Math.sin(z.animPhase * 0.35) * 0.45;
+      } else {
+        z.legL.rotation.x = Math.sin(z.animPhase) * 0.52;
+        z.legR.rotation.x = -Math.sin(z.animPhase) * 0.52;
+        z.armL.rotation.x = -Math.PI * 0.44 + Math.sin(z.animPhase) * 0.16;
+        z.armR.rotation.x = -Math.PI * 0.44 - Math.sin(z.animPhase) * 0.16;
+      }
 
       z.groanTimer -= dt;
       if (z.groanTimer <= 0 && dist < 26) {
@@ -2815,11 +3227,32 @@
         z.groanTimer = (dist < 10 ? 1.8 : 2.8) + Math.random() * 2.6;
       }
 
-      if (targetDist > 1.35 * z.scale) {
+      const isRanged = (z.type === 'spitter' || z.type === 'thrower');
+      if (isRanged && targetDist < z.attackRange && targetDist > 4.5) {
+        z.rangedCooldown -= dt;
+        if (z.rangedCooldown <= 0) {
+          z.rangedCooldown = z.type === 'thrower' ? 2.8 : 2.1;
+          const startPos = z.group.position.clone().add(new THREE.Vector3(0, 1.5 * z.scale, 0));
+          const aimPos = targetPos.clone().add(new THREE.Vector3(0, 1.2, 0));
+          spawnEnemyProjectile(startPos, aimPos, z.type === 'thrower');
+        }
+      } else if (targetDist > 1.35 * z.scale) {
         z.group.position.x += toT.x * z.speed * dt;
         z.group.position.z += toT.z * z.speed * dt;
-        resolveCollisions(z.group.position, 0.52 * z.scale);
+        if (z.type !== 'flyer') resolveCollisions(z.group.position, 0.52 * z.scale);
       } else {
+        if (z.type === 'bomber') {
+          explodeGrenade(z.group.position.clone());
+          z.alive = false; z.dismembered = true;
+          z.group.visible = false;
+          if (targetType === 'player') {
+            player.hp -= 35; Sound.playPlayerHurt(); dmgFlashTimer = 0.4; shakeTimer = 0.35;
+            document.getElementById('damage-flash').style.opacity = '0.9';
+            updateHud();
+            if (player.hp <= 0 && !allies.some(a => a.alive)) { endGame(); return; }
+          }
+          continue;
+        }
         z.attackCooldown -= dt;
         if (z.attackCooldown <= 0) {
           z.attackCooldown = 0.95;
@@ -2831,28 +3264,29 @@
               targetAlly.alive = false;
               targetAlly.reviveTimer = 30.0;
               addFeed(`警告：${targetAlly.name} 倒地！30秒後自動復活`, 'hs');
+              showAllySubtitle(targetAlly.role, targetAlly.role === 'cop' ? '呃啊！我倒下了…掩護我 30 秒！' : '咳咳…大意了，撐 30 秒等我站起來！', true, 3.4);
             }
           } else {
-            let dmgLeft = z.damage;
+            let dmg = z.damage;
             if (player.armor > 0) {
-              const abs = Math.min(player.armor, dmgLeft * 0.65);
-              player.armor -= abs;
-              dmgLeft -= abs;
+              const absorbed = Math.min(player.armor, dmg * 0.65);
+              player.armor -= absorbed;
+              dmg -= absorbed;
             }
-            player.hp -= dmgLeft;
+            player.hp -= dmg;
             Sound.playPlayerHurt();
-            dmgFlashTimer = 0.35;
+            dmgFlashTimer = 0.28;
             shakeTimer = 0.2;
             document.getElementById('damage-flash').style.opacity = '0.85';
             updateHud();
             if (player.hp <= 0) {
-              const anyAllyAlive = allies.some(a => a.alive);
-              if (!anyAllyAlive) {
-                endGame(); return;
-              } else {
-                player.hp = 25;
-                addFeed('隊友掩護！緊急穩住生命，小心撐住！', 'supply');
+              if (allies.some(a => a.alive)) {
+                player.hp = 35;
+                addFeed('隊友緊急救援：已暫時穩定生命值！', 'supply');
                 updateHud();
+              } else {
+                endGame();
+                return;
               }
             }
           }
@@ -2860,16 +3294,44 @@
       }
     }
 
+    // 更新怪物遠程投射物（酸液彈 / 巨石）
+    for (let i = activeProjectiles.length - 1; i >= 0; i--) {
+      const p = activeProjectiles[i];
+      p.life -= dt;
+      if (p.isRock) p.vel.y -= 13.5 * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      if (p.mesh.position.distanceTo(player.pos) < 1.15) {
+        let dmg = p.dmg;
+        if (player.armor > 0) {
+          const ab = Math.min(player.armor, dmg * 0.6);
+          player.armor -= ab; dmg -= ab;
+        }
+        player.hp -= dmg;
+        Sound.playPlayerHurt();
+        dmgFlashTimer = 0.25; shakeTimer = 0.18;
+        document.getElementById('damage-flash').style.opacity = '0.78';
+        scene.remove(p.mesh); activeProjectiles.splice(i, 1);
+        updateHud();
+        if (player.hp <= 0 && !allies.some(a => a.alive)) { endGame(); return; }
+        continue;
+      }
+      if (p.life <= 0 || p.mesh.position.y <= 0.1) {
+        spawnParticles(p.mesh.position, new THREE.Vector3(0, 1, 0), p.isRock ? 0x6b5a4b : 0x66ff33, 6, 3.5, 8);
+        scene.remove(p.mesh); activeProjectiles.splice(i, 1);
+      }
+    }
+
+    // 更新手榴彈
     for (let i = activeGrenades.length - 1; i >= 0; i--) {
       const g = activeGrenades[i];
       g.timer -= dt;
-      g.vel.y -= 15.5 * dt;
+      g.vel.y -= 16 * dt;
       g.mesh.position.addScaledVector(g.vel, dt);
-      g.mesh.rotation.x += dt * 8; g.mesh.rotation.z += dt * 6;
-      if (g.mesh.position.y < 0.09) {
-        g.mesh.position.y = 0.09;
-        g.vel.y *= -0.45;
-        g.vel.x *= 0.68; g.vel.z *= 0.68;
+      if (g.mesh.position.y < 0.1) {
+        g.mesh.position.y = 0.1;
+        g.vel.y *= -0.38;
+        g.vel.x *= 0.68;
+        g.vel.z *= 0.68;
       }
       if (g.timer <= 0) {
         explodeGrenade(g.mesh.position.clone());
@@ -2877,73 +3339,69 @@
         activeGrenades.splice(i, 1);
       }
     }
+
+    // 更新火球術
     for (let i = activeFireballs.length - 1; i >= 0; i--) {
       const f = activeFireballs[i];
       f.life -= dt;
       f.mesh.position.addScaledVector(f.vel, dt);
-      f.mesh.rotation.y += dt * 8;
-      if (Math.random() < 0.65) spawnParticles(f.mesh.position, new THREE.Vector3(0, 1, 0), 0xff7700, 1, 2.2, 1.5);
-      let hit = f.life <= 0 || f.mesh.position.y < 0.3;
+      let hit = f.mesh.position.y < 0.2 || f.life <= 0;
       if (!hit) {
         for (const z of zombies) {
-          if (z.alive && z.group.position.distanceTo(f.mesh.position) < 1.35 * z.scale) {
+          if (z.alive && z.group.position.distanceTo(f.mesh.position) < 1.6 * z.scale) {
             hit = true; break;
           }
         }
       }
       if (hit) {
-        explodeFireball(f.mesh.position.clone());
+        explodeGrenade(f.mesh.position.clone());
         scene.remove(f.mesh);
         activeFireballs.splice(i, 1);
       }
     }
+
+    // 更新衝擊波
     for (let i = shockwaves.length - 1; i >= 0; i--) {
-      const s = shockwaves[i];
-      s.life -= dt;
-      const p = 1 - s.life / s.maxLife;
-      s.mesh.scale.setScalar(1 + p * 12);
-      s.mesh.material.opacity = Math.max(0, (1 - p) * 0.55);
-      if (s.life <= 0) { scene.remove(s.mesh); shockwaves.splice(i, 1); }
+      const sw = shockwaves[i];
+      sw.life -= dt;
+      const t = 1 - Math.max(0, sw.life / sw.maxLife);
+      sw.mesh.scale.setScalar(1 + t * 14);
+      sw.mesh.material.opacity = 0.6 * (1 - t);
+      if (sw.life <= 0) { scene.remove(sw.mesh); shockwaves.splice(i, 1); }
     }
 
-    if (dmgFlashTimer > 0) {
-      dmgFlashTimer -= dt;
-      if (dmgFlashTimer <= 0) document.getElementById('damage-flash').style.opacity = '0';
-    }
-    const hpRatio = player.hp / player.maxHp;
-    document.getElementById('lowhp-overlay').style.opacity = hpRatio < 0.38 ? (0.4 - hpRatio) * 1.9 : 0;
-    Sound.tickHeartbeat(hpRatio);
-
+    // 更新粒子、煙霧、彈道、彈殼、碎塊
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life -= dt;
       p.vel.y -= p.gravity * dt;
       p.mesh.position.addScaledVector(p.vel, dt);
-      if (p.mesh.position.y < 0.03) { p.mesh.position.y = 0.03; p.vel.multiplyScalar(0.3); }
+      if (p.mesh.position.y < 0.03) { p.mesh.position.y = 0.03; p.vel.multiplyScalar(0.35); }
       if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
     }
-    for (let i = tracers.length - 1; i >= 0; i--) {
-      const t = tracers[i];
-      t.life -= dt;
-      t.line.material.opacity = Math.max(0, t.life / 0.055);
-      if (t.life <= 0) { scene.remove(t.line); tracers.splice(i, 1); }
-    }
     for (let i = muzzleSmokes.length - 1; i >= 0; i--) {
-      const sm = muzzleSmokes[i];
-      sm.life -= dt;
-      sm.sp.position.addScaledVector(sm.vel, dt);
-      sm.sp.scale.addScalar(dt * 0.72);
-      sm.sp.material.opacity = Math.max(0, (sm.life / sm.maxLife) * 0.36);
-      if (sm.life <= 0) { scene.remove(sm.sp); muzzleSmokes.splice(i, 1); }
+      const m = muzzleSmokes[i];
+      m.life -= dt;
+      m.sp.position.addScaledVector(m.vel, dt);
+      m.sp.scale.addScalar(dt * 0.65);
+      m.sp.material.opacity = Math.max(0, (m.life / m.maxLife) * 0.42);
+      if (m.life <= 0) { scene.remove(m.sp); muzzleSmokes.splice(i, 1); }
+    }
+    for (let i = tracers.length - 1; i >= 0; i--) {
+      const tr = tracers[i];
+      tr.life -= dt;
+      tr.line.material.opacity = Math.max(0, tr.life / 0.055);
+      if (tr.life <= 0) { scene.remove(tr.line); tracers.splice(i, 1); }
     }
     for (let i = shells.length - 1; i >= 0; i--) {
-      const s = shells[i];
-      s.life -= dt;
-      s.vel.y -= 9.8 * dt;
-      s.mesh.position.addScaledVector(s.vel, dt);
-      s.mesh.rotation.x += dt * 12; s.mesh.rotation.z += dt * 9;
-      if (s.mesh.position.y < 0.02) { s.mesh.position.y = 0.02; s.vel.y *= -0.4; s.vel.x *= 0.6; s.vel.z *= 0.6; }
-      if (s.life <= 0) { scene.remove(s.mesh); shells.splice(i, 1); }
+      const sh = shells[i];
+      sh.life -= dt;
+      sh.vel.y -= 11 * dt;
+      sh.mesh.position.addScaledVector(sh.vel, dt);
+      sh.mesh.rotation.x += dt * 12;
+      sh.mesh.rotation.z += dt * 9;
+      if (sh.mesh.position.y < 0.02) { sh.mesh.position.y = 0.02; sh.vel.y *= -0.35; sh.vel.x *= 0.65; sh.vel.z *= 0.65; }
+      if (sh.life <= 0) { scene.remove(sh.mesh); shells.splice(i, 1); }
     }
     for (let i = gibs.length - 1; i >= 0; i--) {
       const g = gibs[i];
@@ -2953,15 +3411,31 @@
       g.mesh.rotation.x += g.rotVel.x * dt;
       g.mesh.rotation.y += g.rotVel.y * dt;
       g.mesh.rotation.z += g.rotVel.z * dt;
-      if (g.mesh.position.y < 0.05) {
-        g.mesh.position.y = 0.05;
-        g.vel.y *= -0.32;
-        g.vel.x *= 0.62;
-        g.vel.z *= 0.62;
-        g.rotVel.multiplyScalar(0.55);
+      if (g.mesh.position.y < 0.06) {
+        g.mesh.position.y = 0.06;
+        g.vel.y *= -0.38;
+        g.vel.x *= 0.72;
+        g.vel.z *= 0.72;
+        g.rotVel.multiplyScalar(0.75);
       }
       if (g.life <= 0) { scene.remove(g.mesh); gibs.splice(i, 1); }
     }
+
+    // 連殺 Combo 與受傷閃光 / 低血量心跳
+    if (comboTimer > 0) {
+      comboTimer -= dt;
+      document.getElementById('combo-box').style.opacity = comboCount >= 2 ? '1' : '0';
+      document.getElementById('combo-count').textContent = 'x' + comboCount;
+      document.getElementById('combo-fill').style.width = Math.max(0, (comboTimer / 4.5) * 100) + '%';
+      if (comboTimer <= 0) { comboCount = 0; document.getElementById('combo-box').style.opacity = '0'; }
+    }
+    if (dmgFlashTimer > 0) {
+      dmgFlashTimer -= dt;
+      document.getElementById('damage-flash').style.opacity = Math.max(0, dmgFlashTimer * 2.5).toFixed(2);
+    }
+    const hpRatio = player.hp / player.maxHp;
+    document.getElementById('lowhp-overlay').style.opacity = hpRatio < 0.38 ? ((0.38 - hpRatio) * 2.2).toFixed(2) : '0';
+    Sound.tickHeartbeat(hpRatio);
 
     renderer.render(scene, camera);
   }
